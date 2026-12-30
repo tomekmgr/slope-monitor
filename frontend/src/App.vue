@@ -86,8 +86,8 @@ const estimated = slopes.filter((slope) => slope.facingEstimated).map((slope) =>
   <main>
     <h1>When to fly F3F</h1>
     <p v-if="estimated.length > 0" class="note">
-      The directions that these slopes face are only estimates, so their good hours may be wrong:
-      {{ estimated.join(', ') }}. Correct them in <code>frontend/src/slopes.ts</code>.
+      The direction of these slopes is only an estimate, so their good hours may be wrong:
+      {{ estimated.join(', ') }}. Correct it in <code>frontend/src/slopes.ts</code>.
     </p>
     <p v-if="error" class="note error" role="alert">
       Couldn't get the forecast. {{ error }}
