@@ -28,8 +28,8 @@ export const minWindowHours = 2
 
 /** The slopes on the page. */
 export const slopes: Slope[] = [
-  // Estimated from how the coast runs here.
-  { name: 'Mierzeja Wiślana', latitude: 54.44362, longitude: 19.60229, facing: 330, facingEstimated: true },
+  // Faces the sea. The exact angle is from how the coast runs here.
+  { name: 'Mierzeja Wiślana', latitude: 54.44362, longitude: 19.60229, facing: 325 },
   // Estimated from terrain heights.
   { name: 'Betlejem', latitude: 54.65057, longitude: 18.42663, facing: 165, facingEstimated: true },
   // The levee runs roughly north to south here, so it faces west or east. West is a guess.
