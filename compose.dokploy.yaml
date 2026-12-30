@@ -1,0 +1,9 @@
+# For a server that runs Dokploy (https://dokploy.com). See "Run it on Dokploy" in README.md.
+# Publishes no ports. Dokploy's own proxy serves the app under the domain that you set up there.
+services:
+  # Dokploy puts this service on a network that all its apps share, so the name should be unique there.
+  slope-monitor:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8080"
