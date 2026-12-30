@@ -34,4 +34,5 @@ export const slopes: Slope[] = [
   // The levee runs roughly north to south here, so it faces west or east. West is a guess.
   { name: 'Wał Wiślany', latitude: 54.17134, longitude: 18.83021, facing: 270, facingEstimated: true },
   { name: 'Mechelinki', latitude: 54.60135, longitude: 18.52126, facing: 45 },
+  { name: 'Zbiornik', latitude: 54.71343, longitude: 18.04831, facing: 270 },
 ]
