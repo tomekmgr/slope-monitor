@@ -14,6 +14,8 @@ They are in [`frontend/src/slopes.ts`](frontend/src/slopes.ts). After a change, 
 
 `facing` is the compass direction that the slope faces, in degrees: 0 is north, 90 east, 180 south and 270 west. While it is only an estimate, add `facingEstimated: true`, and the page says so.
 
+You can also set the direction on the map at the bottom of the page: drag the handle of a slope to where good wind comes from. That is saved in your browser only, and there it replaces `facing`. To use it on every device, copy the degrees to `slopes.ts`.
+
 An hour is **good** if all of this is true. A slope can have its own `limits` for the first two.
 
 | | Default |
@@ -33,7 +35,7 @@ The coordinates are part of the page and of this repository, so anyone who can o
 2. Under **Domains**, add your domain for the service `slope-monitor` and container port `8080`.
 3. Deploy. After you change the domain, deploy again.
 
-There is no backend yet: the container only serves files, and each browser gets the forecast from Open-Meteo itself.
+There is no backend yet: the container only serves files, and each browser gets the forecast from Open-Meteo and the map from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) itself.
 
 ## Run it on your computer
 
