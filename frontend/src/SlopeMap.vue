@@ -22,7 +22,7 @@ const sides: Pick<L.TooltipOptions, 'direction' | 'offset'>[] = [
   { direction: 'left', offset: [-14, 0] },
 ]
 /** Further out, the names would cover each other. The numbers on the handles are always there. */
-const minNameZoom = 9
+const minNameZoom = 8
 let map: L.Map | undefined
 let shapes: { sector: L.Polygon; arrow: L.Polyline; handle: L.Marker }[] = []
 
