@@ -1,15 +1,30 @@
 <script setup lang="ts">
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { wholeDegrees } from './facings'
 import { compassPoint } from './format'
 import { limitsOf } from './rating'
 import type { Slope } from './slopes'
+import type { Suggestion } from './suggestions'
 
-/** `slopes` have the directions in use, and `defaults` those from slopes.ts, in the same order. */
-const props = defineProps<{ slopes: Slope[]; defaults: Slope[]; changed: string[] }>()
-const emit = defineEmits<{ set: [name: string, facing: number]; reset: [name: string] }>()
+/**
+ * `slopes` have the directions in use, and `defaults` those before a change on the map, in the same order.
+ * `changed` and `added` are the names of the slopes with another direction, and of those from the suggestions.
+ */
+const props = defineProps<{
+  slopes: Slope[]
+  defaults: Slope[]
+  changed: string[]
+  added: string[]
+  suggestions: Suggestion[]
+}>()
+const emit = defineEmits<{
+  set: [name: string, facing: number]
+  reset: [name: string]
+  add: [suggestion: Suggestion, name: string]
+  remove: [name: string]
+}>()
 
 /** How far the handle is from its slope, in pixels at every zoom. */
 const reach = 70
@@ -25,8 +40,15 @@ const sides: Pick<L.TooltipOptions, 'direction' | 'offset'>[] = [
 const minNameZoom = 8
 let map: L.Map | undefined
 let shapes: { sector: L.Polygon; arrow: L.Polyline; handle: L.Marker }[] = []
+const slopeLayer = L.layerGroup()
+const suggestionLayer = L.layerGroup()
 
-const placeOf = (slope: Slope) => L.latLng(slope.latitude, slope.longitude)
+const showSuggestions = ref(false)
+const chosen = ref<Suggestion>()
+const newName = ref('')
+const form = useTemplateRef('form')
+
+const placeOf = (slope: Pick<Slope, 'latitude' | 'longitude'>) => L.latLng(slope.latitude, slope.longitude)
 
 /** The place that is `distance` pixels from the slope in a compass direction. North is up on this map. */
 function placeAt(slope: Slope, degrees: number, distance: number): L.LatLng {
@@ -71,6 +93,7 @@ function turn(index: number) {
 }
 
 function showAll() {
+  if (props.slopes.length === 0) return
   map!.fitBounds(L.latLngBounds(props.slopes.map(placeOf)), { padding: [reach + 10, reach + 10], maxZoom: 15 })
 }
 
@@ -83,6 +106,64 @@ function type(slope: Slope, input: HTMLInputElement) {
   if (Number.isFinite(input.valueAsNumber)) emit('set', slope.name, wholeDegrees(input.valueAsNumber))
   // Shows 0 for 360, and the old value if the new one isn't a number.
   input.value = String(props.slopes.find(({ name }) => name === slope.name)!.facing)
+}
+
+/** Draws the slopes anew, after one was added or removed. */
+function build() {
+  slopeLayer.clearLayers()
+  for (const slope of props.slopes) {
+    L.circleMarker(placeOf(slope), { className: 'dot', radius: 6, interactive: false }).addTo(slopeLayer)
+  }
+  shapes = props.slopes.map((slope, index) => ({
+    sector: L.polygon([], { className: 'sector', interactive: false }).addTo(slopeLayer),
+    arrow: L.polyline([], { className: 'wind', interactive: false }).addTo(slopeLayer),
+    handle: L.marker(placeOf(slope), {
+      draggable: true,
+      // The field below the map does the same for the keyboard.
+      keyboard: false,
+      // Stays above the suggestions.
+      zIndexOffset: 10_000,
+      icon: L.divIcon({ className: 'handle', iconSize: [32, 32], html: String(index + 1) }),
+      title: `Drag to where good wind for ${slope.name} comes from`,
+    })
+      .on('drag', () => turn(index))
+      .addTo(slopeLayer),
+  }))
+  draw()
+}
+
+function buildSuggestions() {
+  suggestionLayer.clearLayers()
+  if (!showSuggestions.value) return
+  for (const suggestion of props.suggestions) {
+    const { facing, drop } = suggestion
+    const icon = document.createElement('span')
+    icon.textContent = '↑'
+    // Like the wind that blows onto the slope.
+    icon.style.transform = `rotate(${facing + 180}deg)`
+    const text = `Suggested slope, ${Math.round(drop)} m, faces ${compassPoint(facing)}`
+    L.marker(placeOf(suggestion), {
+      icon: L.divIcon({ className: 'suggestion', iconSize: [24, 24], html: icon }),
+      title: text,
+      alt: text,
+    })
+      .on('click', () => choose(suggestion))
+      .addTo(suggestionLayer)
+  }
+}
+
+async function choose(suggestion: Suggestion) {
+  chosen.value = suggestion
+  newName.value = ''
+  // Leaflet measures the form when the popup opens.
+  await nextTick()
+  // The popup shows the form of this component, so Vue keeps it up to date.
+  L.popup({ offset: [0, -8] }).setLatLng(placeOf(suggestion)).setContent(form.value!).openOn(map!)
+}
+
+function add() {
+  emit('add', chosen.value!, newName.value)
+  map!.closePopup()
 }
 
 onMounted(() => {
@@ -98,28 +179,21 @@ onMounted(() => {
   }).addTo(map)
   showAll()
 
-  const target = map
-  for (const slope of props.slopes) {
-    L.circleMarker(placeOf(slope), { className: 'dot', radius: 6, interactive: false }).addTo(target)
-  }
-  shapes = props.slopes.map((slope, index) => ({
-    sector: L.polygon([], { className: 'sector', interactive: false }).addTo(target),
-    arrow: L.polyline([], { className: 'wind', interactive: false }).addTo(target),
-    handle: L.marker(placeOf(slope), {
-      draggable: true,
-      // The field below the map does the same for the keyboard.
-      keyboard: false,
-      icon: L.divIcon({ className: 'handle', iconSize: [32, 32], html: String(index + 1) }),
-      title: `Drag to where good wind for ${slope.name} comes from`,
-    })
-      .on('drag', () => turn(index))
-      .addTo(target),
-  }))
-  draw()
+  slopeLayer.addTo(map)
+  suggestionLayer.addTo(map)
+  build()
   map.on('zoomend', draw)
 })
 onUnmounted(() => map?.remove())
-watch(() => props.slopes, draw)
+watch(
+  () => props.slopes,
+  (slopes, before) => {
+    const same = slopes.length === before.length && slopes.every(({ name }, index) => name === before[index]!.name)
+    if (same) draw()
+    else build()
+  },
+)
+watch([() => props.suggestions, showSuggestions], buildSuggestions)
 </script>
 
 <template>
@@ -127,7 +201,26 @@ watch(() => props.slopes, draw)
     Drag a round handle to the side that good wind <strong>comes from</strong>. The arrow shows the wind blowing onto the
     slope, and the shaded part is the range that counts as good.
   </p>
+  <p>
+    <label><input v-model="showSuggestions" type="checkbox" /> Show {{ suggestions.length }} suggested slopes</label>
+    <br />
+    <small class="muted">
+      Edges found in terrain data from Zbiornik to Mierzeja Wiślana. Nobody has checked them for trees, access, landing
+      room or whether you may fly there.
+    </small>
+  </p>
   <div ref="element" class="map" role="region" aria-label="Map of the slopes"></div>
+  <div hidden>
+    <form ref="form" class="suggest" @submit.prevent="add">
+      <template v-if="chosen">
+        <strong>Suggested slope</strong>
+        <span>Drops {{ Math.round(chosen.drop) }} m within 40 m</span>
+        <span>Faces {{ compassPoint(chosen.facing) }} ({{ chosen.facing }}°)</span>
+        <label>Name <input v-model="newName" type="text" maxlength="60" placeholder="New slope" /></label>
+        <button type="submit">Add to my slopes</button>
+      </template>
+    </form>
+  </div>
   <ul class="facings">
     <li v-for="(slope, index) in slopes" :key="slope.name">
       <button type="button" :title="`Zoom to ${slope.name}`" @click="show(slope)">{{ index + 1 }}. {{ slope.name }}</button>
@@ -150,6 +243,14 @@ watch(() => props.slopes, draw)
         Reset to {{ defaults[index]!.facing }}°
       </button>
       <small v-else-if="slope.facingEstimated" class="tag">direction estimated</small>
+      <button
+        v-if="added.includes(slope.name)"
+        type="button"
+        :aria-label="`Remove ${slope.name}`"
+        @click="$emit('remove', slope.name)"
+      >
+        Remove
+      </button>
     </li>
   </ul>
   <p><button type="button" class="plain" @click="showAll">Show all slopes</button></p>

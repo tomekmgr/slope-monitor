@@ -31,8 +31,6 @@ export const slopes: Slope[] = [
   // Faces the sea. The exact angle is from how the coast runs here.
   { name: 'Mierzeja Wiślana', latitude: 54.44362, longitude: 19.60229, facing: 325 },
   { name: 'Betlejem', latitude: 54.65057, longitude: 18.42663, facing: 180 },
-  // The levee runs roughly north to south here, so it faces west or east. West is a guess.
-  { name: 'Wał Wiślany', latitude: 54.17134, longitude: 18.83021, facing: 270, facingEstimated: true },
   { name: 'Mechelinki', latitude: 54.60135, longitude: 18.52126, facing: 45 },
   { name: 'Zbiornik', latitude: 54.71343, longitude: 18.04831, facing: 270 },
 ]

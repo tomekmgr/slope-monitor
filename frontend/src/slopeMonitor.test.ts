@@ -1,11 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.vue'
+import { freeName, loadAdded } from './addedSlopes'
 import { loadFacings, withFacing } from './facings'
 import { fetchForecast, forecastUrl, hourMs, type Hour } from './forecast'
 import { compassPoint } from './format'
 import { angleBetween, findWindows, rateHour, rateHours } from './rating'
 import { slopes, type Slope } from './slopes'
+import { distance, newSuggestions, suggestions } from './suggestions'
 
 const north: Slope = { name: 'North', latitude: 50, longitude: 19, facing: 0 }
 const start = new Date(2027, 5, 1, 10).getTime()
@@ -183,4 +185,67 @@ test('a direction set by hand is no longer an estimate', () => {
     facing: 90,
     facingEstimated: false,
   })
+})
+
+test('the suggestions are complete, and leave out the slopes that are in the list', () => {
+  expect(suggestions.length).toBeGreaterThan(0)
+  for (const { latitude, longitude, facing, drop } of suggestions) {
+    expect(latitude).toBeGreaterThan(54)
+    expect(latitude).toBeLessThan(55)
+    expect(longitude).toBeGreaterThan(17.9)
+    expect(longitude).toBeLessThan(19.8)
+    expect(facing).toBeGreaterThanOrEqual(0)
+    expect(facing).toBeLessThan(360)
+    expect(drop).toBeGreaterThan(0)
+  }
+  const first = suggestions[0]!
+  expect(newSuggestions([])).toHaveLength(suggestions.length)
+  expect(newSuggestions([{ ...north, ...first }])).not.toContain(first)
+  expect(distance({ latitude: 54, longitude: 18 }, { latitude: 54.01, longitude: 18 })).toBeCloseTo(1113, 0)
+})
+
+test('adds a suggested slope, keeps it for the next visit, and removes it', async () => {
+  const windFor = (count: number) =>
+    Array.from({ length: count }, () => answer(Array(4).fill({ speed: 1, direction: 0 })))
+  fetchMock.mockImplementation(async (url) =>
+    Response.json(windFor(new URL(String(url)).searchParams.get('latitude')!.split(',').length)),
+  )
+  const names = () => page.findAll('.facings li > button:first-child').map((button) => button.text())
+  let page = mount(App, { attachTo: document.body })
+  await flushPromises()
+  await page.find('input[type=checkbox]').setValue(true)
+  const before = page.findAll('.suggestion').length
+  expect(before).toBe(newSuggestions(slopes).length)
+
+  await page.find('.suggestion').trigger('click')
+  await flushPromises()
+  const form = document.querySelector<HTMLFormElement>('.leaflet-popup .suggest')!
+  const input = form.querySelector('input')!
+  // The name of a slope that is there already.
+  input.value = slopes[0]!.name
+  input.dispatchEvent(new Event('input'))
+  form.dispatchEvent(new Event('submit'))
+  await flushPromises()
+  expect(names().at(-1)).toBe(`${slopes.length + 1}. ${slopes[0]!.name} 2`)
+  expect(page.findAll('.suggestion').length).toBeLessThan(before)
+  expect(page.findAll('.grid tbody tr')).toHaveLength(slopes.length + 1)
+  page.unmount()
+
+  page = mount(App, { attachTo: document.body })
+  await flushPromises()
+  expect(names()).toHaveLength(slopes.length + 1)
+  await page.find('[aria-label^="Remove"]').trigger('click')
+  expect(names()).toHaveLength(slopes.length)
+  expect(loadAdded()).toEqual([])
+  page.unmount()
+})
+
+test.each(['no JSON', 'null', '{}', '[null, 1, {"name":"x"}]'])('ignores broken added slopes: %s', (saved) => {
+  localStorage.setItem('slope-monitor.added', saved)
+  expect(loadAdded()).toEqual([])
+})
+
+test('gives a slope a name that is free', () => {
+  expect(freeName(' Klif ', [])).toBe('Klif')
+  expect(freeName('', ['New slope', 'New slope 2'])).toBe('New slope 3')
 })
