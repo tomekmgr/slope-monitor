@@ -243,6 +243,32 @@ button {
   text-align: center;
   cursor: grab;
 }
+.map .suggestion {
+  display: grid;
+  place-items: center;
+  border: 2px solid #8a4b00;
+  border-radius: 50%;
+  background: #ffd9a0;
+  color: #5c3200;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+}
+/* A popup is light in dark mode too, like the map. */
+.suggest {
+  color-scheme: light;
+  display: grid;
+  gap: 0.4rem;
+  width: 13rem;
+  font-size: 0.9rem;
+}
+.suggest input {
+  width: 100%;
+  font: inherit;
+}
+.suggest button {
+  padding: 0.35rem 0.6rem;
+}
 .map.nameless .leaflet-tooltip {
   display: none;
 }
