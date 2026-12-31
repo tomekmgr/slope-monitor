@@ -51,7 +51,8 @@ function draw() {
     ])
     handle.setLatLng(placeAt(slope, facing, reach))
     // The name goes on the far side of the handle. There it covers no other slope as long as they aren't too close.
-    const side = sides[Math.round(facing / 90) % 4]!
+    const east = Math.sin((facing * Math.PI) / 180)
+    const side = Math.abs(east) > 0.4 ? sides[east > 0 ? 1 : 3]! : sides[facing > 90 && facing < 270 ? 2 : 0]!
     if (handle.getTooltip()?.options.direction !== side.direction) {
       const name = document.createElement('span')
       name.textContent = slope.name
