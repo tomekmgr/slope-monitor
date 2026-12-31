@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.vue'
+import { loadFacings, withFacing } from './facings'
 import { fetchForecast, forecastUrl, hourMs, type Hour } from './forecast'
 import { compassPoint } from './format'
 import { angleBetween, findWindows, rateHour, rateHours } from './rating'
@@ -38,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset()
   vi.unstubAllGlobals()
+  localStorage.clear()
   vi.useRealTimers()
 })
 
@@ -145,4 +147,40 @@ test('says why there is no forecast, and tries again', async () => {
   expect(page.find('[role=alert]').exists()).toBe(false)
   expect(page.text()).toContain('No slope has 2 good hours')
   page.unmount()
+})
+
+test('uses a direction set on the map, keeps it for the next visit, and resets it', async () => {
+  const slope = slopes[0]!
+  const opposite = (slope.facing + 180) % 360
+  fetchMock.mockImplementation(async () =>
+    Response.json(slopes.map((_, index) => answer(Array(4).fill({ speed: index === 0 ? 9 : 1, direction: opposite })))),
+  )
+  let page = mount(App)
+  await flushPromises()
+  expect(page.findAll('.windows li')).toHaveLength(0)
+
+  // A full turn more is the same direction.
+  await page.find('.facings input').setValue(opposite + 360)
+  expect(page.find<HTMLInputElement>('.facings input').element.value).toBe(String(opposite))
+  expect(page.findAll('.windows li')).toHaveLength(1)
+  page.unmount()
+
+  page = mount(App)
+  await flushPromises()
+  expect(page.findAll('.windows li')).toHaveLength(1)
+  await page.find(`[aria-label^="Reset ${slope.name}"]`).trigger('click')
+  expect(page.findAll('.windows li')).toHaveLength(0)
+  page.unmount()
+})
+
+test.each(['no JSON', 'null', '{"North":"west"}'])('ignores broken saved directions: %s', (saved) => {
+  localStorage.setItem('slope-monitor.facings', saved)
+  expect(loadFacings()).toEqual({})
+})
+
+test('a direction set by hand is no longer an estimate', () => {
+  expect(withFacing({ ...north, facingEstimated: true }, { North: 90 })).toMatchObject({
+    facing: 90,
+    facingEstimated: false,
+  })
 })

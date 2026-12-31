@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import DayGrid from './DayGrid.vue'
+import SlopeMap from './SlopeMap.vue'
 import WindowList from './WindowList.vue'
+import { loadFacings, saveFacings, withFacing, type Facings } from './facings'
 import { fetchForecast, hourMs, type Hour } from './forecast'
 import { dayText, timeText } from './format'
 import { findWindows, rateHours } from './rating'
-import { minWindowHours, slopes } from './slopes'
+import { minWindowHours, slopes as defaults } from './slopes'
 
 const forecast = shallowRef<Hour[][]>()
 const fetchedAt = ref(0)
@@ -13,12 +15,24 @@ const error = ref('')
 const loading = ref(false)
 const now = ref(Date.now())
 const chosenDay = ref('')
+const facings = shallowRef(loadFacings())
+const saveFailed = ref(false)
+
+const slopes = computed(() => defaults.map((slope) => withFacing(slope, facings.value)))
+
+function changeFacings(changed: Facings) {
+  facings.value = changed
+  saveFailed.value = !saveFacings(changed)
+}
+function resetFacing(name: string) {
+  changeFacings(Object.fromEntries(Object.entries(facings.value).filter(([other]) => other !== name)))
+}
 
 async function load() {
   if (loading.value) return
   loading.value = true
   try {
-    forecast.value = await fetchForecast(slopes)
+    forecast.value = await fetchForecast(defaults)
     fetchedAt.value = Date.now()
     error.value = ''
   } catch (reason) {
@@ -49,7 +63,7 @@ onUnmounted(() => {
 /** Without the hours that are over. */
 const rows = computed(() =>
   (forecast.value ?? []).map((hours, index) => {
-    const slope = slopes[index]!
+    const slope = slopes.value[index]!
     return {
       slope,
       hours: rateHours(
@@ -78,7 +92,7 @@ const days = computed(() => {
   }))
 })
 const day = computed(() => days.value.find(({ name }) => name === chosenDay.value)?.name ?? days.value[0]?.name)
-const estimated = slopes.filter((slope) => slope.facingEstimated).map((slope) => slope.name)
+const estimated = computed(() => slopes.value.filter((slope) => slope.facingEstimated).map((slope) => slope.name))
 </script>
 
 <template>
@@ -87,7 +101,7 @@ const estimated = slopes.filter((slope) => slope.facingEstimated).map((slope) =>
     <h1>When to fly F3F</h1>
     <p v-if="estimated.length > 0" class="note">
       The direction of these slopes is only an estimate, so their good hours may be wrong:
-      {{ estimated.join(', ') }}. Correct it in <code>frontend/src/slopes.ts</code>.
+      {{ estimated.join(', ') }}. <a href="#map">Set it on the map</a>.
     </p>
     <p v-if="error" class="note error" role="alert">
       Couldn't get the forecast. {{ error }}
@@ -115,6 +129,21 @@ const estimated = slopes.filter((slope) => slope.facingEstimated).map((slope) =>
       </div>
       <DayGrid v-if="day" :key="day" :rows="rows" :day="day" />
       <p class="muted">Forecast from {{ dayText(fetchedAt) }}, {{ timeText(fetchedAt) }}. Times are in your time zone.</p>
+    </template>
+
+    <template v-if="slopes.length > 0">
+      <h2 id="map">Wind direction of each slope</h2>
+      <SlopeMap
+        :slopes="slopes"
+        :defaults="defaults"
+        :changed="Object.keys(facings)"
+        @set="(name, facing) => changeFacings({ ...facings, [name]: facing })"
+        @reset="resetFacing"
+      />
+      <p v-if="saveFailed" class="note error" role="alert">
+        This browser doesn't let the page save, so your directions are lost when you close it.
+      </p>
+      <p v-else class="muted">Changes apply at once and are saved in this browser only.</p>
     </template>
   </main>
   <!-- Open-Meteo's data is licensed under CC BY 4.0, which asks for credit. -->

@@ -207,6 +207,77 @@ button {
   text-align: center;
 }
 
+/* The map is light in dark mode too, so its colors are fixed. */
+.map {
+  /* Keeps Leaflet's layers below anything on the page. */
+  isolation: isolate;
+  height: min(30rem, 65vh);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.map .sector {
+  stroke: #14812a;
+  stroke-width: 1;
+  fill: #14812a;
+  fill-opacity: 0.25;
+}
+.map .wind {
+  stroke: #0f4c78;
+  stroke-width: 4;
+}
+.map .dot {
+  stroke: #fff;
+  stroke-width: 2;
+  fill: #b3261e;
+  fill-opacity: 1;
+}
+.map .handle {
+  border: 3px solid #0f4c78;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  color: #0f4c78;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 26px;
+  text-align: center;
+  cursor: grab;
+}
+.map.nameless .leaflet-tooltip {
+  display: none;
+}
+.facings {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.facings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.facings button,
+.plain {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.facings li > button:first-child {
+  min-width: 10.5rem;
+  text-align: left;
+}
+.facings input {
+  width: 4.5rem;
+  font: inherit;
+}
+.point {
+  min-width: 2.5rem;
+}
+
 @media (max-width: 40rem) {
   .grid th:first-child {
     width: 8.5rem;
